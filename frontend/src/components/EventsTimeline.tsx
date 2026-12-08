@@ -20,6 +20,7 @@ interface EventsTimelineProps {
   events: VisitorEvent[];
   compact?: boolean;
   compactLimit?: number;
+  canEnroll?: boolean;
   lockedEventType?: "doorbell_ring";
   excludeEventTypes?: EventType[];
   title?: string;
@@ -47,6 +48,7 @@ export default function EventsTimeline({
   events,
   compact = false,
   compactLimit = 3,
+  canEnroll = false,
   lockedEventType,
   excludeEventTypes,
   title,
@@ -305,7 +307,7 @@ export default function EventsTimeline({
                       </button>
                     )}
 
-                    {isUnknown && (
+                    {canEnroll && isUnknown && (
                       <button
                         type="button"
                         onClick={() => onEnrollFromEvent(ev)}

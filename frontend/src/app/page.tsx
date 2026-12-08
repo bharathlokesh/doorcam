@@ -6,15 +6,16 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  Lock,
   ShieldAlert,
   ShieldCheck,
   Sliders,
   UserCheck,
-  UserPlus,
   Users,
   Video,
   X,
 } from "lucide-react";
+import AdminPanel from "@/components/AdminPanel";
 import EnrollModal from "@/components/EnrollModal";
 import EventsTimeline from "@/components/EventsTimeline";
 import KnownFacesManager from "@/components/KnownFacesManager";
@@ -43,7 +44,7 @@ import type {
   VisitorEvent,
 } from "@/types/doorcam";
 
-type TabId = "live" | "doorbell" | "faces" | "events" | "settings";
+type TabId = "live" | "admin" | "faces" | "doorbell" | "events" | "settings";
 
 const DEFAULT_STATS: DoorcamStats = {
   total_events: 0,
@@ -70,6 +71,7 @@ export default function DoorCamDashboard() {
   const [enrollEvent, setEnrollEvent] = useState<VisitorEvent | null>(null);
   const [enrollInitialBlob, setEnrollInitialBlob] = useState<Blob | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
   const monitorRef = useRef<LiveDoorcamMonitorHandle | null>(null);
   const notifRef = useRef<HTMLDivElement | null>(null);
 
@@ -210,23 +212,6 @@ export default function DoorCamDashboard() {
     setEnrollOpen(true);
   };
 
-  const openEnrollFromSnapshot = (blob: Blob) => {
-    setEnrollMode("new");
-    setEnrollTargetFace(null);
-    setEnrollEvent(null);
-    setEnrollInitialBlob(blob);
-    setEnrollOpen(true);
-  };
-
-  const handleEnrollFromFrameSidebar = async () => {
-    const blob = await monitorRef.current?.captureFrameBlob();
-    if (blob) {
-      openEnrollFromSnapshot(blob);
-    } else {
-      openEnrollNew();
-    }
-  };
-
   const openAddSample = (face: KnownFace) => {
     setEnrollMode("sample");
     setEnrollTargetFace(face);
@@ -249,6 +234,11 @@ export default function DoorCamDashboard() {
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: "live", label: "Live DoorCam", icon: <Video className="h-4 w-4" /> },
+    {
+      id: "admin",
+      label: "Admin Panel",
+      icon: <Lock className="h-4 w-4" />,
+    },
     {
       id: "faces",
       label: "Known Faces",
@@ -441,49 +431,35 @@ export default function DoorCamDashboard() {
         >
           {/* Left Side Vertical Navigation Sidebar */}
           <aside className="grid grid-cols-2 gap-2 self-start rounded-2xl border border-[#D4E0D3] bg-[#FCFDFB] p-2 shadow-xs lg:flex lg:flex-col">
-            {tabs.map((tab, idx) => {
+            {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
-                <React.Fragment key={tab.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
-                      active
-                        ? "border-[#B8CEB6] bg-[#E3EDE2] text-[#1D2B22] shadow-2xs"
-                        : "border-transparent text-[#4F6355] hover:bg-[#F3F6F2] hover:text-[#1D2B22]"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {tab.icon}
-                      <span>{tab.label}</span>
-                    </span>
-                    {tab.badge !== undefined && (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                          tab.id === "events" && stats.unacknowledged_alerts > 0
-                            ? "bg-[#4A7C59] text-[#FAFBF8]"
-                            : "bg-[#E3EDE2] text-[#2E553A]"
-                        }`}
-                      >
-                        {tab.badge}
-                      </span>
-                    )}
-                  </button>
-
-                  {idx === 0 && (
-                    <button
-                      type="button"
-                      onClick={handleEnrollFromFrameSidebar}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#C7D8C5] bg-[#EFF4EE] px-3 py-2.5 text-left text-xs font-semibold text-[#2E553A] transition hover:bg-[#E3EDE2]"
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
+                    active
+                      ? "border-[#B8CEB6] bg-[#E3EDE2] text-[#1D2B22] shadow-2xs"
+                      : "border-transparent text-[#4F6355] hover:bg-[#F3F6F2] hover:text-[#1D2B22]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                  </span>
+                  {tab.badge !== undefined && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        tab.id === "events" && unacknowledgedActivityCount > 0
+                          ? "bg-[#4A7C59] text-[#FAFBF8]"
+                          : "bg-[#E3EDE2] text-[#2E553A]"
+                      }`}
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <UserPlus className="h-4 w-4" />
-                        <span>Enroll From Frame</span>
-                      </span>
-                    </button>
+                      {tab.badge}
+                    </span>
                   )}
-                </React.Fragment>
+                </button>
               );
             })}
           </aside>
@@ -519,6 +495,21 @@ export default function DoorCamDashboard() {
             </>
           )}
 
+          {activeTab === "admin" && (
+            <div className="min-w-0">
+              <AdminPanel
+                faces={faces}
+                events={events}
+                unlocked={adminUnlocked}
+                onUnlockChange={setAdminUnlocked}
+                onEnrollNew={openEnrollNew}
+                onAddSample={openAddSample}
+                onEnrollFromEvent={openEnrollFromEvent}
+                onFacesChanged={loadAll}
+              />
+            </div>
+          )}
+
           {activeTab === "doorbell" && (
             <div className="min-w-0">
               <EventsTimeline
@@ -534,6 +525,8 @@ export default function DoorCamDashboard() {
             <div className="min-w-0">
               <KnownFacesManager
                 faces={faces}
+                canManage={false}
+                onOpenAdmin={() => setActiveTab("admin")}
                 onEnrollNew={openEnrollNew}
                 onAddSample={openAddSample}
                 onFacesChanged={loadAll}

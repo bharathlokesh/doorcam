@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Upload, UserPlus, X, CheckCircle2, AlertCircle } from "lucide-react";
+import { Camera, Lock, Upload, UserPlus, X, CheckCircle2, AlertCircle } from "lucide-react";
+import { hasAdminPassword, verifyAdminPassword } from "@/lib/adminAuth";
 import { enrollFace, enrollFromEvent, addFaceSample } from "@/lib/api";
 import type { KnownFace, PersonRole } from "@/types/doorcam";
 
@@ -50,6 +51,7 @@ function EnrollModalBody({
   const [notes, setNotes] = useState(
     mode === "sample" && existingFace ? existingFace.notes : ""
   );
+  const [adminPassword, setAdminPassword] = useState("");
   const [selectedBlob, setSelectedBlob] = useState<Blob | null>(initialBlob ?? null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -161,11 +163,26 @@ function EnrollModalBody({
       setError("Please capture a webcam snapshot or upload a clear photo.");
       return;
     }
+    if (!hasAdminPassword()) {
+      setError("Admin password is not configured. Set it in the Admin Panel first.");
+      return;
+    }
+    if (!adminPassword.trim()) {
+      setError("Please enter the admin password to authorize enrollment.");
+      return;
+    }
 
     const finalNotes = isOwner ? "" : notes.trim();
 
     setSubmitting(true);
     try {
+      const passwordValid = await verifyAdminPassword(adminPassword);
+      if (!passwordValid) {
+        setError("Incorrect admin password. Enrollment denied.");
+        setSubmitting(false);
+        return;
+      }
+
       let face: KnownFace;
       if (mode === "from_event" && eventId) {
         const res = await enrollFromEvent(eventId, {
@@ -361,6 +378,21 @@ function EnrollModalBody({
               />
             </div>
           )}
+
+          <div>
+            <label className="mb-1 flex items-center gap-1.5 text-xs font-medium text-[#3F5346]">
+              <Lock className="h-3.5 w-3.5 text-[#4A7C59]" />
+              Admin Password *
+            </label>
+            <input
+              type="password"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              placeholder="Enter admin password to confirm enrollment"
+              className="w-full rounded-lg border border-[#B8CEB6] bg-[#F4F7F3] px-3 py-2 text-sm text-[#1D2B22] placeholder:text-[#74897A] focus:border-[#4A7C59] focus:outline-none"
+              required
+            />
+          </div>
 
           {error && (
             <div className="flex items-start gap-2 rounded-lg border border-[#F3B8B8] bg-[#FDECEC] px-3 py-2 text-xs text-[#912018]">

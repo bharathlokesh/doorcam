@@ -17,6 +17,8 @@ import type { KnownFace } from "@/types/doorcam";
 
 interface KnownFacesManagerProps {
   faces: KnownFace[];
+  canManage?: boolean;
+  onOpenAdmin?: () => void;
   onEnrollNew: () => void;
   onAddSample: (face: KnownFace) => void;
   onFacesChanged: () => void;
@@ -35,6 +37,8 @@ const ROLE_STYLES: Record<string, string> = {
 
 export default function KnownFacesManager({
   faces,
+  canManage = false,
+  onOpenAdmin,
   onEnrollNew,
   onAddSample,
   onFacesChanged,
@@ -139,14 +143,26 @@ export default function KnownFacesManager({
             <option value="guest">Guest</option>
           </select>
 
-          <button
-            type="button"
-            onClick={onEnrollNew}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A7C59] px-4 py-2 text-xs font-semibold text-[#FAFBF8] shadow-xs hover:bg-[#3B6548]"
-          >
-            <Plus className="h-4 w-4" />
-            Enroll New Person
-          </button>
+          {canManage ? (
+            <button
+              type="button"
+              onClick={onEnrollNew}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A7C59] px-4 py-2 text-xs font-semibold text-[#FAFBF8] shadow-xs hover:bg-[#3B6548]"
+            >
+              <Plus className="h-4 w-4" />
+              Enroll New Person
+            </button>
+          ) : (
+            onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#B8CEB6] bg-[#EFF4EE] px-3.5 py-2 text-xs font-semibold text-[#2E553A] hover:bg-[#E3EDE2]"
+              >
+                Admin Panel to Enroll
+              </button>
+            )
+          )}
         </div>
       </div>
 
@@ -158,10 +174,11 @@ export default function KnownFacesManager({
             {faces.length === 0 ? "No known faces enrolled yet" : "No matching profiles found"}
           </p>
           <p className="mt-1 max-w-sm text-xs text-[#4F6355]">
-            Enroll family members, friends, or regular couriers so your AI DoorCam greets them as
-            known visitors instead of triggering unknown alerts.
+            {canManage
+              ? "Enroll family members, friends, or regular couriers so your AI DoorCam greets them as known visitors instead of triggering unknown alerts."
+              : "Only an administrator can enroll new persons from the Admin Panel."}
           </p>
-          {faces.length === 0 && (
+          {faces.length === 0 && canManage && (
             <button
               type="button"
               onClick={onEnrollNew}
@@ -268,60 +285,62 @@ export default function KnownFacesManager({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#E3EDE2] pt-3">
-                  {isEditing ? (
-                    <div className="flex w-full justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#C7D8C5] bg-[#EFF4EE] px-2.5 py-1 text-xs text-[#3F5346] hover:bg-[#E3EDE2]"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === face.id}
-                        onClick={() => saveEdit(face.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#4A7C59] px-2.5 py-1 text-xs font-semibold text-[#FAFBF8] hover:bg-[#3B6548]"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Save
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onAddSample(face)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7D8C5] bg-[#EFF4EE] px-2.5 py-1.5 text-xs font-medium text-[#2E553A] hover:bg-[#E3EDE2]"
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        Add Angle
-                      </button>
-
-                      <div className="flex items-center gap-1.5">
+                {canManage && (
+                  <div className="mt-4 flex items-center justify-between border-t border-[#E3EDE2] pt-3">
+                    {isEditing ? (
+                      <div className="flex w-full justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => startEdit(face)}
-                          className="rounded-lg p-1.5 text-[#607566] hover:bg-[#EFF4EE] hover:text-[#1D2B22]"
-                          title="Edit person"
+                          onClick={() => setEditingId(null)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#C7D8C5] bg-[#EFF4EE] px-2.5 py-1 text-xs text-[#3F5346] hover:bg-[#E3EDE2]"
                         >
-                          <Edit3 className="h-4 w-4" />
+                          <X className="h-3.5 w-3.5" />
+                          Cancel
                         </button>
                         <button
                           type="button"
                           disabled={busyId === face.id}
-                          onClick={() => handleDelete(face)}
-                          className="rounded-lg p-1.5 text-[#607566] hover:bg-[#FDECEC] hover:text-[#B42318]"
-                          title="Remove person"
+                          onClick={() => saveEdit(face.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#4A7C59] px-2.5 py-1 text-xs font-semibold text-[#FAFBF8] hover:bg-[#3B6548]"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Check className="h-3.5 w-3.5" />
+                          Save
                         </button>
                       </div>
-                    </>
-                  )}
-                </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onAddSample(face)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7D8C5] bg-[#EFF4EE] px-2.5 py-1.5 text-xs font-medium text-[#2E553A] hover:bg-[#E3EDE2]"
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                          Add Angle
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEdit(face)}
+                            className="rounded-lg p-1.5 text-[#607566] hover:bg-[#EFF4EE] hover:text-[#1D2B22]"
+                            title="Edit person"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === face.id}
+                            onClick={() => handleDelete(face)}
+                            className="rounded-lg p-1.5 text-[#607566] hover:bg-[#FDECEC] hover:text-[#B42318]"
+                            title="Remove person"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
